@@ -13,5 +13,5 @@ struct X25519KeyPair
 };
 
 X25519KeyPair generateKeyPair();
-
+SecByteBlock computeSharedSecret(SecByteBlock privateKey, SecByteBlock publicKey);
 #endif
