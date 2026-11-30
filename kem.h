@@ -10,6 +10,12 @@ struct KEMKeyPair{
     SecByteBlock privateKey;
 };
 
-KEMKeyPair generateKEMKeyPair();
+struct KEMEncapsulation{
+    SecByteBlock ciphertext;
+    SecByteBlock sharedSecret;
+};
 
+KEMKeyPair generateKEMKeyPair();
+KEMEncapsulation encapsulate(SecByteBlock& publicKey); //bob ka public key
+SecByteBlock decapsulate(SecByteBlock& ciphertext, SecByteBlock& privateKey); //alice ka ciphertext, bob ka private key
 #endif
