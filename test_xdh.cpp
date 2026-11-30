@@ -1,13 +1,49 @@
 #include "kem.h"
 #include "xdh.h"
+#include "signature.h"
+#include <algorithm>
+#include <iostream>
 #include <oqs/oqs.h>
 using namespace std;
 
 int main()
 {
+    // creating bob's key pairs
+    X25519KeyPair bobIdentityKeys = generateKeyPair();
+    X25519KeyPair bobPreKeys = generateKeyPair();
+    KEMKeyPair bobKEMKeys = generateKEMKeyPair();
+
+    //encoding bob's prekey
+    SecByteBlock encodedPreKey(1 + bobPreKeys.publicKey.size());
+    encodedPreKey[0] = 0x05;
+    copy(bobPreKeys.publicKey.begin(), bobPreKeys.publicKey.end(), encodedPreKey.begin() + 1);
+
+    //encoding bob's KEM Pre key
+    SecByteBlock encodedKEMPreKey(1 + bobKEMKeys.publicKey.size());
+    encodedKEMPreKey[0] = 0x06;
+    copy(bobKEMKeys.publicKey.begin(), bobKEMKeys.publicKey.end(), encodedKEMPreKey.begin() + 1);
+    
+    //signing both keys with identity private key
+    SecByteBlock preKeySignature = signMessage(bobIdentityKeys.privateKey, encodedPreKey);
+    SecByteBlock kemPreKeySignature = signMessage(bobIdentityKeys.privateKey, encodedKEMPreKey);
+    
+    //as a test, comment it out later...changing a bit to check if the sign verification fails
+    // encodedPreKey[1] ^= 0x01;
+
+    //letting alice verify the encoded keys (x25519 pre key and KEM pre key)
+    if(!verifyMessage(bobIdentityKeys.publicKey, encodedPreKey, preKeySignature)){
+        cout << "Encoded pre key could not be verified, signature is invalid" << endl;
+        return 1;
+    }
+
+    if(!verifyMessage(bobIdentityKeys.publicKey, encodedKEMPreKey, kemPreKeySignature)){
+        cout << "Encoded KEM pre key could not be verified, invalid signature" << endl;
+    }
+
+    cout << "Pre key signatures verified for X25519 prekey and KEM Pre key" << endl;
+
     //DH1
     X25519KeyPair aliceIdentityKeys = generateKeyPair();
-    X25519KeyPair bobPreKeys = generateKeyPair();
 
     SecByteBlock aliceDH1 = computeSharedSecret(aliceIdentityKeys.privateKey, bobPreKeys.publicKey);
     SecByteBlock bobDH1 = computeSharedSecret(bobPreKeys.privateKey, aliceIdentityKeys.publicKey);
@@ -21,7 +57,6 @@ int main()
 
     //DH2
     X25519KeyPair aliceEphemeralKeys = generateKeyPair();
-    X25519KeyPair bobIdentityKeys = generateKeyPair();
 
     SecByteBlock aliceDH2 = computeSharedSecret(aliceEphemeralKeys.privateKey, bobIdentityKeys.publicKey);
     SecByteBlock bobDH2 = computeSharedSecret(bobIdentityKeys.privateKey, aliceEphemeralKeys.publicKey);
@@ -57,7 +92,6 @@ int main()
     // }
 
     //and now we encapsulate...enter post quantum magic
-    KEMKeyPair bobKEMKeys = generateKEMKeyPair();
     KEMEncapsulation aliceKEMResult = encapsulate(bobKEMKeys.publicKey);
 
     SecByteBlock bobKEMSecret = decapsulate(aliceKEMResult.ciphertext, bobKEMKeys.privateKey);
@@ -84,7 +118,7 @@ int main()
     bobIterator = copy(bobDH2.begin(), bobDH2.end(), bobIterator);
     bobIterator = copy(bobDH3.begin(), bobDH3.end(), bobIterator);
     bobIterator = copy(bobDH4.begin(), bobDH4.end(), bobIterator);
-    bobIterator = copy(aliceKEMResult.sharedSecret.begin(), aliceKEMResult.sharedSecret.end(), bobIterator);
+    bobIterator = copy(bobKEMSecret.begin(), bobKEMSecret.end(), bobIterator);
 
     // cout << "Alice key material length = " << aliceKeyMaterial.size() << endl;
     // cout << "Bob key material length = " << bobKeyMaterial.size() << endl;
@@ -107,6 +141,7 @@ int main()
     }
     else{
         cout << "derivekey mismatch" << endl;
+        return 1;
     }
 
     return 0;
