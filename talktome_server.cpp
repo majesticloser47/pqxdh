@@ -154,13 +154,16 @@ int main()
                     string username = message.substr(11);
                     cout << "Username to look for: " << username << endl;
                     auto bundle = preKeyBundles.find(username);
+                    string outgoingMessage;
                     if(bundle == preKeyBundles.end()){
-                        sendFullMessage(client.socket, "Server: Prekey bundle not foudn");
+                        outgoingMessage = "Server: Prekey bundle not foudn\n";
                     }
                     else{
-                        sendFullMessage(client.socket, "Bundle found for user: "+username+"\n");
+                        outgoingMessage = "BUNDLE " + username + " " + bundle->second +"\n";
                     }
-                    cout << "reached here" << endl;
+                    if(!sendFullMessage(client.socket, outgoingMessage)){
+                        cerr << "Could not send bundle to Alice" << endl;
+                    }
                 }
                 else{
                     string outgoing ="Client " + to_string(client.id) + ": " + message + "\n";

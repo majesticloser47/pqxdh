@@ -8,9 +8,24 @@
 #include <string>
 #include <thread>
 
+#include "xdh.h"
+#include "kem.h"
+#include "signature.h"
+#include <algorithm>
+#include <exception>
+#include<sstream>
+
 using namespace std;
+using namespace CryptoPP;
 
 constexpr int PORT = 54000;
+
+struct BobKeys{
+    X25519KeyPair identityKeys;
+    X25519KeyPair signedPreKeys;
+    X25519KeyPair oneTimePreKeys;
+    KEMKeyPair kemPreKeys;
+};
 
 bool sendFullMessage(int connection, const string& message)
 {
@@ -36,6 +51,104 @@ bool sendFullMessage(int connection, const string& message)
     return true;
 }
 
+string SecByteBlockToHex(SecByteBlock& bytes){
+    string digits = "0123456789abcdef";
+    string result;
+
+    result.reserve(bytes.size() * 2);
+
+    for (size_t i = 0; i < bytes.size(); ++i){
+        unsigned char value = bytes[i];
+
+        result += digits[value >> 4];
+        result += digits[value & 0x0f];
+    }
+
+    return result;
+}
+
+bool HexToSecByteBlock(string& text, SecByteBlock& output){
+    auto hexValue = [](char character) -> int
+    {
+        if (character >= '0' && character <= '9'){
+            return character - '0';
+        }
+
+        if (character >= 'a' && character <= 'f'){
+            return character - 'a' + 10;
+        }
+
+        if (character >= 'A' && character <= 'F'){
+            return character - 'A' + 10;
+        }
+
+        return -1;
+    };
+
+    for (size_t i = 0; i < output.size(); ++i)
+    {
+        int high = hexValue(text[i * 2]);
+        int low = hexValue(text[i * 2 + 1]);
+        if (high == -1 || low == -1){
+            return false;
+        }
+        output[i] = static_cast<CryptoPP::byte>((high << 4) | low);
+    }
+    return true;
+}
+
+SecByteBlock encodePublicKey(unsigned char type, SecByteBlock& publicKey){
+    SecByteBlock encoded(1 + publicKey.size());
+    encoded[0] = type;
+    copy(publicKey.begin(), publicKey.end(), encoded.begin()+1);
+    return encoded;
+}
+
+
+bool verifyKeyBundle(string& payload){
+    std::istringstream input(payload); //reads space separated fields from received payload
+    string command, username, identityHex, preKeyHex, oneTimeKeyHex, kemPreKeyHex, preKeySignatureHex, kemPreKeySignatureHex, extra;
+
+    if(!(input >> command >> username  >> identityHex >> preKeyHex >> oneTimeKeyHex >> kemPreKeyHex >> preKeySignatureHex >> kemPreKeySignatureHex)){
+        cerr << "Missing fields in bundle. \n";
+        return false;
+    }
+
+    if(input >> extra){
+        cerr << "etxra fields in bundle\n";
+        return false;
+    }
+
+    if(command != "BUNDLE"){
+        cerr << "bundle header not valid\n";
+        return false;
+    }
+
+    SecByteBlock identityPublicKey(32), encodedPreKey(33), oneTimePreKey(32), encodedKEMPreKey(1569), preKeySignature(64), kemPreKeySignature(64);
+    if(!HexToSecByteBlock(identityHex, identityPublicKey) || 
+        !HexToSecByteBlock(preKeyHex, encodedPreKey) ||
+        !HexToSecByteBlock(oneTimeKeyHex, oneTimePreKey) ||
+        !HexToSecByteBlock(kemPreKeyHex, encodedKEMPreKey) ||
+        !HexToSecByteBlock(preKeySignatureHex, preKeySignature) ||
+        !HexToSecByteBlock(kemPreKeySignatureHex, kemPreKeySignature)){
+            cerr << "Bundle parse failed" << endl;
+            return false;
+        }
+
+        if(!verifyMessage(identityPublicKey, encodedPreKey, preKeySignature)){
+            cerr << "X25519 Pre key signature invalid." << endl;
+            return false;
+        }
+
+        if(!verifyMessage(identityPublicKey, encodedKEMPreKey, kemPreKeySignature)){
+            cerr << "KEM Pre key signature invalid." << endl;
+            return false;
+        }
+        cout << "Bob's X25519 curve signature valid!" << endl;
+        cout << "Bob's KEM Prekey signature valid" << endl;
+        return true;
+}
+
 void receiveMessages(int connection)
 {
     char buffer[1024];
@@ -57,8 +170,15 @@ void receiveMessages(int connection)
         while ((newlinePosition = pending.find('\n')) != string::npos)
         {
             string message = pending.substr(0, newlinePosition);
-            cout << "\n" << message << endl;
-
+            if(message.rfind("BUNDLE ", 0) == 0){
+                cout << "BUNDLE Received for Bob" << endl;
+                if(!verifyKeyBundle(message)){
+                    cerr << "Bundle verification failed for Bob" << endl;
+                }
+            }
+            else{
+                cout << "\n" << message << endl;
+            }
             pending.erase(0, newlinePosition + 1);
         }
     }
@@ -104,8 +224,29 @@ int main(int argc, char* argv[])
     cout << "Connected!" << endl;
 
     string keyCommand;
+
+    BobKeys bobKeys;
+
     if(username == "bob"){
-        keyCommand = "PUBLISH Bob this-is-the-key-bundle\n";
+        bobKeys = BobKeys{
+            generateKeyPair(),
+            generateKeyPair(),
+            generateKeyPair(),
+            generateKEMKeyPair()
+        };
+
+        SecByteBlock encodedPreKey = encodePublicKey(0x05, bobKeys.signedPreKeys.publicKey);
+        SecByteBlock encodedKEMPreKey = encodePublicKey(0x06, bobKeys.kemPreKeys.publicKey);
+        SecByteBlock preKeySignature = signMessage(bobKeys.identityKeys.privateKey, encodedPreKey);
+        SecByteBlock kemPreKeySignature = signMessage(bobKeys.identityKeys.privateKey, encodedKEMPreKey);
+
+        keyCommand = "PUBLISH Bob " 
+        + SecByteBlockToHex(bobKeys.identityKeys.publicKey) + " "
+        + SecByteBlockToHex(encodedPreKey) + " "
+        + SecByteBlockToHex(bobKeys.oneTimePreKeys.publicKey) + " "
+        + SecByteBlockToHex(encodedKEMPreKey) + " "
+        + SecByteBlockToHex(preKeySignature) + " "
+        + SecByteBlockToHex(kemPreKeySignature) + "\n"; 
     }
     else {
         keyCommand = "GET_PREKEY Bob\n";
