@@ -64,8 +64,21 @@ void receiveMessages(int connection)
     }
 }
 
-int main()
+int main(int argc, char* argv[])
 {
+
+    //trying to pass the user name (alice/bob) as part of the command line args
+    if(argc != 2){
+        cerr << "Usage: ./talktome_client alice/bob\n";
+        return 1;
+    }
+    string username = argv[1];
+
+    if(username != "alice" && username != "bob"){
+        cerr << "who's that? who's " << username << "?" << endl;
+        return 1;
+    }
+
     int connection = socket(AF_INET, SOCK_STREAM, 0);
 
     if (connection == -1)
@@ -89,6 +102,21 @@ int main()
     }
 
     cout << "Connected!" << endl;
+
+    string keyCommand;
+    if(username == "bob"){
+        keyCommand = "PUBLISH Bob this-is-the-key-bundle\n";
+    }
+    else {
+        keyCommand = "GET_PREKEY Bob\n";
+    }
+    if(!sendFullMessage(connection, keyCommand)){
+        cerr << "Failed to send command...dont blame me, blame the system!";
+        close(connection);
+        return 1;
+    }
+    
+
     cout << "Send messages now!!" << endl;
 
     thread receiver(receiveMessages, connection);
