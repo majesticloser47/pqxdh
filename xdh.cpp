@@ -48,3 +48,18 @@ SecByteBlock computeSharedSecret(SecByteBlock privateKey, SecByteBlock bobsPubli
 
     return sharedSecret;
 }
+
+SecByteBlock deriveKey(CryptoPP::SecByteBlock& sharedSecret){
+    SecByteBlock derivedKey(32);\
+
+    //extra prefix fo zeroes for shared secret
+    SecByteBlock modifiedSharedSecret(32+sharedSecret.size());
+    fill_n(modifiedSharedSecret.data(), 32, 0xFF);
+    copy_n(sharedSecret.data(), sharedSecret.size(), modifiedSharedSecret.data()+32);
+    
+    CryptoPP::HKDF<CryptoPP::SHA256> hkdf;
+    std::string label = "pxqdh-example";
+    std::array<CryptoPP::byte, CryptoPP::SHA256::DIGESTSIZE> salt{};
+    hkdf.DeriveKey(derivedKey, derivedKey.size(), modifiedSharedSecret, modifiedSharedSecret.size(), salt.data(), salt.size(), (CryptoPP::byte*)label.data(), label.size());
+    return derivedKey;
+}

@@ -10,12 +10,15 @@ int main()
     SecByteBlock aliceSharedSecret = computeSharedSecret(aliceKeys.privateKey, bobKeys.publicKey);
     SecByteBlock bobSharedSecret = computeSharedSecret(bobKeys.privateKey, aliceKeys.publicKey);
 
-    if(aliceSharedSecret.size() != bobSharedSecret.size()){
+    SecByteBlock aliceDerivedKey = deriveKey(aliceSharedSecret);
+    SecByteBlock bobDerivedKey = deriveKey(bobSharedSecret);
+
+    if(aliceDerivedKey.size() != bobDerivedKey.size()){
         cout << "size mismatch" << endl;
         return 1;
     }
 
-    if(equal(aliceSharedSecret.begin(), aliceSharedSecret.end(), bobSharedSecret.begin(), bobSharedSecret.end())){
+    if(equal(aliceDerivedKey.begin(), aliceDerivedKey.end(), bobDerivedKey.begin(), bobDerivedKey.end())){
         cout << "match" << endl;
     }
     else{
