@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include <unordered_map>
+
 using namespace std;
 
 constexpr int PORT = 54000;
@@ -83,6 +85,10 @@ int main()
     cout << "Server listening on 127.0.0.1:" << PORT << endl;
 
     vector<Client> clients;
+
+    // prekey bundle for bob, in this case
+    unordered_map<string, string> preKeyBundles;
+
     int nextClientId = 1;
 
     while (true)
@@ -134,9 +140,33 @@ int main()
                 string message = client.pending.substr(0, newlinePosition);
                 client.pending.erase(0, newlinePosition + 1);
 
-                string outgoing = "Client " + to_string(client.id) + ": " + message + "\n";
-                cout << outgoing;
-                broadcast(clients, client.socket, outgoing);
+                //plan of action - the message from a client commands in this form - COMMAND Username payload
+                if(message.rfind("PUBLISH ", 0) == 0){
+                    size_t separator = message.find(' ', 8); //find the next space
+                    string username = message.substr(8, separator-8); //next space - current space(8) is the username substr
+                    string payload = message.substr(separator + 1);//everything after that becomes payload
+                    
+                    preKeyBundles[username] = payload;
+                    cout << "Stored payload data for: " << username << endl;
+                    sendFullMessage(client.socket, "Server: Stored payload for "+username+"\n");
+                }
+                else if(message.rfind("GET_PREKEY ", 0) == 0){
+                    string username = message.substr(11);
+                    cout << "Username to look for: " << username << endl;
+                    auto bundle = preKeyBundles.find(username);
+                    if(bundle == preKeyBundles.end()){
+                        sendFullMessage(client.socket, "Server: Prekey bundle not foudn");
+                    }
+                    else{
+                        sendFullMessage(client.socket, "Bundle found for user: "+username+"\n");
+                    }
+                    cout << "reached here" << endl;
+                }
+                else{
+                    string outgoing ="Client " + to_string(client.id) + ": " + message + "\n";
+                    cout << outgoing;
+                    broadcast(clients, client.socket, outgoing);
+                }
             }
         }
 
