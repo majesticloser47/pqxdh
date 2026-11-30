@@ -58,7 +58,7 @@ SecByteBlock deriveKey(CryptoPP::SecByteBlock& sharedSecret){
     copy_n(sharedSecret.data(), sharedSecret.size(), modifiedSharedSecret.data()+32);
     
     CryptoPP::HKDF<CryptoPP::SHA256> hkdf;
-    std::string label = "pxqdh-example";
+    std::string label = "PQXDHLocalSim_CURVE25519_SHA-256_ML-KEM-1024";
     std::array<CryptoPP::byte, CryptoPP::SHA256::DIGESTSIZE> salt{};
     hkdf.DeriveKey(derivedKey, derivedKey.size(), modifiedSharedSecret, modifiedSharedSecret.size(), salt.data(), salt.size(), (CryptoPP::byte*)label.data(), label.size());
     return derivedKey;
