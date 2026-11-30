@@ -27,6 +27,14 @@ struct BobKeys{
     KEMKeyPair kemPreKeys;
 };
 
+//making this to retain bob's verified bundle even after bob goes offline
+struct BobVerifiedBundle{
+    SecByteBlock identityPublicKey;
+    SecByteBlock signedPrekeyPublicKey;
+    SecByteBlock oneTimePrekeyPublicKey;
+    SecByteBlock kemPrekeyPublicKey;
+};
+
 bool sendFullMessage(int connection, const string& message)
 {
     size_t totalSent = 0;
@@ -105,7 +113,7 @@ SecByteBlock encodePublicKey(unsigned char type, SecByteBlock& publicKey){
 }
 
 
-bool verifyKeyBundle(string& payload){
+bool verifyKeyBundle(string& payload, BobVerifiedBundle& verifiedBundle){
     std::istringstream input(payload); //reads space separated fields from received payload
     string command, username, identityHex, preKeyHex, oneTimeKeyHex, kemPreKeyHex, preKeySignatureHex, kemPreKeySignatureHex, extra;
 
@@ -131,22 +139,28 @@ bool verifyKeyBundle(string& payload){
         !HexToSecByteBlock(kemPreKeyHex, encodedKEMPreKey) ||
         !HexToSecByteBlock(preKeySignatureHex, preKeySignature) ||
         !HexToSecByteBlock(kemPreKeySignatureHex, kemPreKeySignature)){
-            cerr << "Bundle parse failed" << endl;
-            return false;
-        }
+        cerr << "Bundle parse failed" << endl;
+        return false;
+    }
 
-        if(!verifyMessage(identityPublicKey, encodedPreKey, preKeySignature)){
-            cerr << "X25519 Pre key signature invalid." << endl;
-            return false;
-        }
+    if(!verifyMessage(identityPublicKey, encodedPreKey, preKeySignature)){
+        cerr << "X25519 Pre key signature invalid." << endl;
+        return false;
+    }
 
-        if(!verifyMessage(identityPublicKey, encodedKEMPreKey, kemPreKeySignature)){
-            cerr << "KEM Pre key signature invalid." << endl;
-            return false;
-        }
-        cout << "Bob's X25519 curve signature valid!" << endl;
-        cout << "Bob's KEM Prekey signature valid" << endl;
-        return true;
+    if(!verifyMessage(identityPublicKey, encodedKEMPreKey, kemPreKeySignature)){
+        cerr << "KEM Pre key signature invalid." << endl;
+        return false;
+    }
+    cout << "Bob's X25519 curve signature valid!" << endl;
+    cout << "Bob's KEM Prekey signature valid" << endl;
+
+    verifiedBundle.identityPublicKey = identityPublicKey;
+    verifiedBundle.signedPrekeyPublicKey = SecByteBlock(encodedPreKey.data() + 1, encodedPreKey.size() - 1);
+    verifiedBundle.oneTimePrekeyPublicKey = oneTimePreKey;
+    verifiedBundle.kemPrekeyPublicKey = SecByteBlock(encodedKEMPreKey.data() + 1, encodedKEMPreKey.size() - 1);
+
+    return true;
 }
 
 void receiveMessages(int connection)
@@ -171,9 +185,18 @@ void receiveMessages(int connection)
         {
             string message = pending.substr(0, newlinePosition);
             if(message.rfind("BUNDLE ", 0) == 0){
+                BobVerifiedBundle verifiedBundle;
                 cout << "BUNDLE Received for Bob" << endl;
-                if(!verifyKeyBundle(message)){
+                if(!verifyKeyBundle(message, verifiedBundle)){
                     cerr << "Bundle verification failed for Bob" << endl;
+                }
+                else{
+                    cout << "Bob's verified bundle of keys retained" << endl;
+                    cout << "Key sizes: " << endl;
+                    cout << "Identity: " << verifiedBundle.identityPublicKey.size() << endl;
+                    cout << "Signed prekey: " << verifiedBundle.signedPrekeyPublicKey.size() << endl;
+                    cout << "One time prekey: " << verifiedBundle.oneTimePrekeyPublicKey.size() << endl;
+                    cout << "KEM Prekey: "  << verifiedBundle.kemPrekeyPublicKey.size() << endl;
                 }
             }
             else{
