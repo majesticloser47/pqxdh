@@ -1,5 +1,5 @@
 #include "xdh.h"
-
+#include <oqs/oqs.h>
 using namespace std;
 
 int main()
@@ -55,23 +55,43 @@ int main()
     //     cout << "DH4 mismatch" << endl;
     // }
 
-    
+    //key material to pass to DeriveKey function
+    SecByteBlock aliceKeyMaterial(aliceDH1.size() + aliceDH2.size() + aliceDH3.size() + aliceDH4.size());
+    auto iterator = aliceKeyMaterial.begin();
+    iterator = copy(aliceDH1.begin(), aliceDH1.end(), iterator);
+    iterator = copy(aliceDH2.begin(), aliceDH2.end(), iterator);
+    iterator = copy(aliceDH3.begin(), aliceDH3.end(), iterator);
+    iterator = copy(aliceDH4.begin(), aliceDH4.end(), iterator);
 
-    //keeping for later, need to derive final key from combined key
-    // SecByteBlock aliceDerivedKey = deriveKey(aliceSharedSecret);
-    // SecByteBlock bobDerivedKey = deriveKey(bobSharedSecret);
-    
-    // if(aliceDerivedKey.size() != bobDerivedKey.size()){
-    //     cout << "size mismatch" << endl;
-    //     return 1;
-    // }
+    SecByteBlock bobKeyMaterial(bobDH1.size() + bobDH2.size() + bobDH3.size() + bobDH4.size());
+    auto bobIterator = bobKeyMaterial.begin();
+    bobIterator = copy(bobDH1.begin(), bobDH1.end(), bobIterator);
+    bobIterator = copy(bobDH2.begin(), bobDH2.end(), bobIterator);
+    bobIterator = copy(bobDH3.begin(), bobDH3.end(), bobIterator);
+    bobIterator = copy(bobDH4.begin(), bobDH4.end(), bobIterator);
 
-    // if(equal(aliceDerivedKey.begin(), aliceDerivedKey.end(), bobDerivedKey.begin(), bobDerivedKey.end())){
-    //     cout << "match" << endl;
-    // }
-    // else{
-    //     cout << "mismatch" << endl;
-    // }
+    cout << "Alice key material length = " << aliceKeyMaterial.size() << endl;
+    cout << "Bob key material length = " << bobKeyMaterial.size() << endl;
+
+    //derive the final keys
+    SecByteBlock aliceDerivedKey = deriveKey(aliceKeyMaterial);
+    SecByteBlock bobDerivedKey = deriveKey(bobKeyMaterial);
+
+    if(aliceDerivedKey.size() != bobDerivedKey.size()){
+        cout << "size mismatch" << endl;
+        return 1;
+    }
+    else{
+        cout << "Alice derived key length = " << aliceDerivedKey.size() << endl;
+        cout << "Bob derived key length = " << bobDerivedKey.size() << endl;
+    }
+
+    if(equal(aliceDerivedKey.begin(), aliceDerivedKey.end(), bobDerivedKey.begin(), bobDerivedKey.end())){
+        cout << "derivekey match" << endl;
+    }
+    else{
+        cout << "derivekey mismatch" << endl;
+    }
 
     return 0;
 }
