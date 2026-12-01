@@ -26,8 +26,11 @@ Build liboqs in your home directory. This uses the same version used during deve
 ```bash
 cd ~
 git clone --branch 0.16.0 --depth 1 https://github.com/open-quantum-safe/liboqs.git
-cmake -S ~/liboqs -B ~/liboqs/build -G Ninja
-cmake --build ~/liboqs/build
+cd liboqs
+mkdir build
+cd build
+cmake -GNinja ..
+ninja
 ```
 
 Build libxeddsa:
@@ -35,9 +38,11 @@ Build libxeddsa:
 ```bash
 cd ~
 git clone --branch v2.0.1 --depth 1 https://github.com/Syndace/libxeddsa.git
-cmake -S ~/libxeddsa -B ~/libxeddsa/build
-cmake --build ~/libxeddsa/build
-ctest --test-dir ~/libxeddsa/build --output-on-failure
+cd libxeddsa
+mkdir build
+cd build
+cmake ..
+make
 ```
 
 These commands build the libraries in `~/liboqs` and `~/libxeddsa`; they do not install them system-wide. If you already have compatible builds in those locations, you can use them instead.
