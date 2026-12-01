@@ -10,6 +10,8 @@ A C++17 proof of concept that explores the key-agreement calculations in Signal'
 
 The program models a single exchange in memory. It does not implement identity trust, encrypted initial messages, one-time-key lifecycle management, or the complete PQXDH protocol.
 
+**Note on the network experiment:** `talktome_server.cpp` and `talktome_client.cpp` are exploratory work towards showing offline initiation through a server. They are incomplete and are not part of the single-process simulation above. They are worth exploring too, and can be presented separately if required.
+
 ## Dependencies
 
 These instructions target Ubuntu or Ubuntu on WSL. Install the compiler, build tools and development libraries:
@@ -79,4 +81,3 @@ The `-include` options supply headers used by the current `xdh.cpp`. The `-I`, `
 | `kem.h`, `kem.cpp` | ML-KEM-1024 key generation, encapsulation and decapsulation using liboqs. |
 | `signature.h`, `signature.cpp` | Prekey signing and verification using libxeddsa. |
 
-**Note on the network experiment:** `talktome_server.cpp` and `talktome_client.cpp` are exploratory work towards showing offline initiation through a server. They are incomplete and are not part of the single-process simulation above.
